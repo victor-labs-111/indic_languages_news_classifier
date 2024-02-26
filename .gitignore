@@ -5,3 +5,4 @@ __pycache__/
 data/indic_glue/
 models/
 .ipynb_checkpoints/
+results/
