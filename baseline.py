@@ -4,7 +4,7 @@ from pathlib import Path
 import pandas as pd
 from sklearn.metrics import f1_score
 
-from indicclf.data import load_split
+from indicclf.data import load_split, training_pool
 from indicclf.sampling import sample_budget
 from indicclf.tfidf import make_tfidf
 
@@ -13,7 +13,7 @@ SEEDS = [0, 1, 2]
 
 rows = []
 for lang in ["hi", "ta"]:
-    train = load_split(lang, "train")
+    train = training_pool(lang)
     test = load_split(lang, "test")
     for budget in BUDGETS:
         n = len(train) if budget == "full" else budget
