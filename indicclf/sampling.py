@@ -1,10 +1,19 @@
+"""Budget sampling. The same (language, budget, seed) always gives the same ids,
+whatever model is going to be trained on them.
+
+Stratified by label with largest-remainder rounding, and at least one example
+of every class when the budget allows it (otherwise rare Hindi classes like
+'learningenglish' would vanish from every 100-example sample).
+"""
+import hashlib
+
 import numpy as np
-import pandas as pd
+
+LANG_CODE = {"hi": 1, "ta": 2}
 
 
 def class_quotas(counts, budget):
-    """how many examples to take per class: proportional, at least 1 per class
-    if the budget allows, rounding with largest remainders"""
+    """counts: dict label -> available rows. Returns dict label -> rows to take."""
     labels = sorted(counts)
     total = sum(counts.values())
     if budget >= total:
@@ -17,22 +26,27 @@ def class_quotas(counts, budget):
     raw = {l: left * avail[l] / avail_total for l in labels}
     extra = {l: int(np.floor(raw[l])) for l in labels}
     rest = left - sum(extra.values())
+    # largest remainders first, label name breaks ties so it's deterministic
     order = sorted(labels, key=lambda l: (-(raw[l] - extra[l]), l))
     for l in order[:rest]:
         extra[l] += 1
     return {l: quota[l] + extra[l] for l in labels}
 
 
-def sample_budget(train, budget, seed):
-    """stratified subset. random sampling lost 2 of the 14 hindi classes at
-    budget 100 (they have <20 examples each)"""
-    if budget >= len(train):
-        return train
-    rng = np.random.default_rng(seed)
-    quotas = class_quotas(train.label.value_counts().to_dict(), budget)
-    parts = []
+def sample_ids(pool, budget, seed, lang):
+    """pool: DataFrame with id and label columns. Returns sorted list of ids."""
+    if budget >= len(pool):
+        return sorted(pool["id"])
+    rng = np.random.default_rng([seed, budget, LANG_CODE[lang]])
+    counts = pool["label"].value_counts().to_dict()
+    quotas = class_quotas(counts, budget)
+    chosen = []
     for label in sorted(quotas):
-        rows = train[train.label == label]
-        idx = rng.choice(len(rows), size=quotas[label], replace=False)
-        parts.append(rows.iloc[np.sort(idx)])
-    return pd.concat(parts)
+        ids = sorted(pool.loc[pool["label"] == label, "id"])
+        chosen += list(rng.choice(ids, size=quotas[label], replace=False))
+    return sorted(chosen)
+
+
+def ids_digest(ids):
+    """short fingerprint of a sample, stored with every run"""
+    return hashlib.sha1("\n".join(sorted(ids)).encode()).hexdigest()[:16]
