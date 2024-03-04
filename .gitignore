@@ -6,3 +6,4 @@ data/indic_glue/
 models/
 .ipynb_checkpoints/
 results/
+.pytest_cache/
