@@ -31,6 +31,14 @@ def test_class_never_predicted_counts_as_zero():
     assert score == pytest.approx((0.8 + 0.0) / 2)
 
 
+def test_predicted_label_without_support_not_averaged():
+    y = ["a", "a"]
+    p = ["a", "ghost"]
+    score, counts = macro_f1(y, p)
+    assert set(counts) == {"a"}
+    assert score == pytest.approx(2 / 3)
+
+
 def test_counts_for_explicit_labels():
     c = class_counts(["a"], ["b"], ["a", "b"])
     assert c["b"]["fp"] == 1 and c["b"]["support"] == 0

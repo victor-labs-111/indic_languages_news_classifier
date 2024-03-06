@@ -4,6 +4,8 @@ Missing-class policy:
   * macro-F1 averages over every class that has support in the evaluation set
   * a class with test support that the model never predicts gets precision 0,
     hence F1 0 (this includes classes absent from a small training sample)
+  * a predicted label with no test support counts as a false positive for the
+    true class's row but is not averaged in as its own class
 """
 import numpy as np
 
@@ -31,6 +33,6 @@ def f1_from_counts(c):
 
 
 def macro_f1(y_true, y_pred):
-    labels = sorted(set(y_true) | set(y_pred))
+    labels = sorted(set(y_true))
     counts = class_counts(y_true, y_pred, labels)
     return float(np.mean([f1_from_counts(counts[l]) for l in labels])), counts
