@@ -1,0 +1,46 @@
+import time
+
+import torch
+from torch.utils.data import DataLoader, TensorDataset
+from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+MODEL_DIR = "models/bert-base-multilingual-cased"
+
+
+class BertClassifier:
+    def __init__(self, label_names, lr=3e-5, batch_size=16, max_len=256, epochs=3):
+        self.label_names = list(label_names)
+        self.index = {l: i for i, l in enumerate(self.label_names)}
+        self.lr, self.batch_size, self.max_len, self.epochs = lr, batch_size, max_len, epochs
+        self.tokenizer = AutoTokenizer.from_pretrained(MODEL_DIR)
+        self.model = AutoModelForSequenceClassification.from_pretrained(MODEL_DIR, num_labels=len(self.label_names))
+
+    def _enc(self, texts):
+        e = self.tokenizer(list(texts), truncation=True, max_length=self.max_len, padding="max_length", return_tensors="pt")
+        return e["input_ids"], e["attention_mask"]
+
+    def fit(self, texts, labels):
+        ids, mask = self._enc(texts)
+        y = torch.tensor([self.index[l] for l in labels])
+        loader = DataLoader(TensorDataset(ids, mask, y), batch_size=self.batch_size, shuffle=True)
+        opt = torch.optim.AdamW(self.model.parameters(), lr=self.lr)
+        self.model.train()
+        for epoch in range(self.epochs):
+            t = time.time()
+            for i, m, yy in loader:
+                loss = self.model(input_ids=i, attention_mask=m, labels=yy).loss
+                loss.backward()
+                opt.step()
+                opt.zero_grad()
+            print("epoch", epoch, "loss", loss.item(), time.time() - t)
+        return self
+
+    @torch.no_grad()
+    def predict(self, texts):
+        self.model.eval()
+        ids, mask = self._enc(texts)
+        preds = []
+        for s in range(0, len(ids), 32):
+            logits = self.model(input_ids=ids[s:s + 32], attention_mask=mask[s:s + 32]).logits
+            preds += logits.argmax(-1).tolist()
+        return [self.label_names[i] for i in preds]
