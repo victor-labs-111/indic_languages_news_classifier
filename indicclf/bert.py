@@ -6,14 +6,19 @@ from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 MODEL_DIR = "models/bert-base-multilingual-cased"
 
+# full fine-tuning got OOM killed (8 GB ram). most of mbert is the 119k x 768
+# word embedding matrix, adam keeps 2 extra copies of it. freezing just that
+# matrix fixes it and with 100-400 examples we don't want to move it anyway
+
 
 class BertClassifier:
-    def __init__(self, label_names, lr=3e-5, batch_size=16, max_len=256, epochs=3):
+    def __init__(self, label_names, lr=3e-5, batch_size=8, max_len=128, epochs=3):
         self.label_names = list(label_names)
         self.index = {l: i for i, l in enumerate(self.label_names)}
         self.lr, self.batch_size, self.max_len, self.epochs = lr, batch_size, max_len, epochs
         self.tokenizer = AutoTokenizer.from_pretrained(MODEL_DIR)
         self.model = AutoModelForSequenceClassification.from_pretrained(MODEL_DIR, num_labels=len(self.label_names))
+        self.model.bert.embeddings.word_embeddings.weight.requires_grad_(False)
 
     def _enc(self, texts):
         e = self.tokenizer(list(texts), truncation=True, max_length=self.max_len, padding="max_length", return_tensors="pt")
@@ -23,7 +28,8 @@ class BertClassifier:
         ids, mask = self._enc(texts)
         y = torch.tensor([self.index[l] for l in labels])
         loader = DataLoader(TensorDataset(ids, mask, y), batch_size=self.batch_size, shuffle=True)
-        opt = torch.optim.AdamW(self.model.parameters(), lr=self.lr)
+        params = [p for p in self.model.parameters() if p.requires_grad]
+        opt = torch.optim.AdamW(params, lr=self.lr)
         self.model.train()
         for epoch in range(self.epochs):
             t = time.time()
