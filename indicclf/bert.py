@@ -1,5 +1,6 @@
 import time
 
+import numpy as np
 import torch
 from torch.utils.data import DataLoader, TensorDataset
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
@@ -10,12 +11,20 @@ MODEL_DIR = "models/bert-base-multilingual-cased"
 # word embedding matrix, adam keeps 2 extra copies of it. freezing just that
 # matrix fixes it and with 100-400 examples we don't want to move it anyway
 
+MAX_LEN = {"hi": 128, "ta": 64}  # bbc articles are long, tamil items are ~1-2 lines
+
+
+def truncation_stats(tokenizer, texts, max_len):
+    lens = np.array([len(tokenizer(t)["input_ids"]) for t in texts])
+    return {"max_len": max_len, "mean_tokens": float(lens.mean()),
+            "median_tokens": float(np.median(lens)), "share_truncated": float((lens > max_len).mean())}
+
 
 class BertClassifier:
-    def __init__(self, label_names, lr=3e-5, batch_size=8, max_len=128, epochs=3):
+    def __init__(self, label_names, lang, lr=3e-5, batch_size=8, epochs=3):
         self.label_names = list(label_names)
         self.index = {l: i for i, l in enumerate(self.label_names)}
-        self.lr, self.batch_size, self.max_len, self.epochs = lr, batch_size, max_len, epochs
+        self.lr, self.batch_size, self.max_len, self.epochs = lr, batch_size, MAX_LEN[lang], epochs
         self.tokenizer = AutoTokenizer.from_pretrained(MODEL_DIR)
         self.model = AutoModelForSequenceClassification.from_pretrained(MODEL_DIR, num_labels=len(self.label_names))
         self.model.bert.embeddings.word_embeddings.weight.requires_grad_(False)
