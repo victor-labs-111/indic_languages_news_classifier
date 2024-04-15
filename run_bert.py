@@ -1,6 +1,7 @@
 """Fine-tune multilingual BERT.
 
     python run_bert.py mono --lang hi --budget 100 --seed 0
+    python run_bert.py transfer --seed 0                  # hi common classes -> ta, plus ta reference
 
 CPU only, ~3 s per step for Hindi (128 tokens), see README for timings.
 """
@@ -9,7 +10,10 @@ import argparse
 import torch
 
 from indicclf.bert import MAX_LEN, BertClassifier, truncation_stats
+from indicclf.data import training_pool
+from indicclf.labels import common_subset
 from indicclf.runs import record, test_frame, train_frame
+from indicclf.sampling import sample_ids
 
 torch.set_num_threads(max(1, torch.get_num_threads()))
 
@@ -31,9 +35,33 @@ def mono(lang, budget, seed):
     print(f"{rec['run']} macroF1={rec['macro_f1']:.3f} ({clf.train_info['train_seconds']}s)")
 
 
+def transfer(seed, src="hi", tgt="ta"):
+    src_pool = common_subset(training_pool(src)[0], src)
+    tgt_pool = common_subset(training_pool(tgt)[0], tgt)
+    tgt_test = common_subset(test_frame(tgt), tgt)
+    n = len(src_pool)
+    labels = sorted(src_pool["common"].unique())
+
+    clf = BertClassifier(labels, seed=seed).fit(src_pool["text"], src_pool["common"], [src] * n)
+    preds = clf.predict(list(tgt_test["text"]), tgt)
+    rec = record(f"mbert_transfer_{src}-{tgt}_s{seed}", "mbert", "transfer", src, n, seed, list(src_pool["id"]),
+                 tgt_test, preds, tgt, {**clf.train_info, "predict_seconds": clf.predict_seconds}, label_col="common")
+    print(f"{rec['run']} macroF1={rec['macro_f1']:.3f}")
+
+    # same-size in-language reference, same sampling as run_tfidf.py
+    tgt_c = tgt_pool.rename(columns={"label": "native", "common": "label"})
+    ids = sample_ids(tgt_c, n, seed, tgt)
+    tr = tgt_c.set_index("id").loc[ids]
+    clf = BertClassifier(labels, seed=seed).fit(tr["text"], tr["label"], [tgt] * n)
+    preds = clf.predict(list(tgt_test["text"]), tgt)
+    rec = record(f"mbert_inlang_{tgt}-{tgt}_s{seed}", "mbert", "inlang-common", tgt, n, seed, ids,
+                 tgt_test, preds, tgt, {**clf.train_info, "predict_seconds": clf.predict_seconds}, label_col="common")
+    print(f"{rec['run']} macroF1={rec['macro_f1']:.3f}")
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("mode", choices=["mono"])
+    p.add_argument("mode", choices=["mono", "transfer"])
     p.add_argument("--lang", choices=["hi", "ta"])
     p.add_argument("--budget", default="100")
     p.add_argument("--seed", type=int, default=0)
@@ -42,3 +70,5 @@ if __name__ == "__main__":
         if not a.lang:
             p.error("mono needs --lang")
         mono(a.lang, _budget(a.budget), a.seed)
+    else:
+        transfer(a.seed)
