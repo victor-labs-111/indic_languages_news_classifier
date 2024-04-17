@@ -58,6 +58,9 @@ def _encode(tokenizer, texts, max_len):
 
 
 class BertClassifier:
+    """label_names: list of output classes. For joint training the names are
+    prefixed with the language ('hi:india') and predict() masks out the other
+    language's classes."""
 
     def __init__(self, label_names, lr=3e-5, batch_size=8, weight_decay=0.01, seed=0, model_dir=MODEL_DIR):
         self.label_names = list(label_names)
@@ -110,14 +113,21 @@ class BertClassifier:
         return self
 
     @torch.no_grad()
-    def predict(self, texts, lang):
+    def predict(self, texts, lang, allowed=None):
+        """allowed: subset of label_names the prediction may come from"""
         self.model.eval()
         enc = _encode(self.tokenizer, texts, MAX_LEN[lang])
         loader = DataLoader(Encoded(enc), batch_size=32)
+        mask = None
+        if allowed is not None:
+            mask = torch.full((len(self.label_names),), float("-inf"))
+            mask[[self.index[a] for a in allowed]] = 0.0
         preds = []
         t0 = time.time()
         for batch in loader:
             logits = self.model(**batch).logits
+            if mask is not None:
+                logits = logits + mask
             preds += logits.argmax(-1).tolist()
         self.predict_seconds = round(time.time() - t0, 1)
         return [self.label_names[i] for i in preds]
