@@ -1,12 +1,16 @@
-"""Collect results/runs/*.json into tables.
+"""Collect results/runs/*.json into tables + the sample-efficiency plot.
 
     python summarize.py
 """
-import numpy as np
-import pandas as pd
+import matplotlib
 
-from indicclf.data import load_split, training_pool
-from indicclf.runs import LANGS, RESULTS, runs_table
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+
+from indicclf.data import load_split, training_pool  # noqa: E402
+from indicclf.runs import LANGS, RESULTS, runs_table  # noqa: E402
 
 BUDGET_ORDER = {"100": 0, "400": 1, "1600": 2, "full": 3}
 
@@ -54,6 +58,27 @@ def language_table(out):
     return p
 
 
+def plot(out):
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4))
+    xs = {"100": 100, "400": 400, "1600": 1600}
+    full_n = {lang: training_pool(lang)[0].shape[0] for lang in LANGS}
+    for ax, lang in zip(axes, LANGS):
+        sub = out[out["eval_lang"] == lang]
+        for model, g in sub.groupby("model"):
+            x = [xs.get(b, full_n[lang]) for b in g["budget"]]
+            order = np.argsort(x)
+            ax.errorbar(np.array(x)[order], g["mean"].values[order], yerr=g["std"].fillna(0).values[order],
+                        marker="o", capsize=3, label=model)
+        ax.set_xscale("log")
+        ax.set_title({"hi": "Hindi (bbca.hi, 14 classes)", "ta": "Tamil (inltkh.ta, 3 classes)"}[lang])
+        ax.set_xlabel("labelled training examples")
+        ax.grid(alpha=0.3)
+    axes[0].set_ylabel("macro-F1 (mean ± sd over seeds)")
+    axes[1].legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(RESULTS / "sample_efficiency.png", dpi=120)
+
+
 def transfer_table(t):
     tr = t[t["mode"].isin(["transfer", "inlang-common"])]
     out = tr.groupby(["model", "mode"])["macro_f1"].agg(["mean", "std", "count"]).reset_index()
@@ -66,6 +91,7 @@ def main():
     class_support()
     out = mono_table(t)
     language_table(out)
+    plot(out)
     print(transfer_table(t).to_string(index=False))
     print((RESULTS / "language_table.md").read_text())
 
