@@ -2,6 +2,8 @@
 
     python summarize.py
 """
+from collections import Counter
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -10,7 +12,8 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from indicclf.data import load_split, training_pool  # noqa: E402
-from indicclf.runs import LANGS, RESULTS, runs_table  # noqa: E402
+from indicclf.metrics import f1_from_counts  # noqa: E402
+from indicclf.runs import LANGS, RESULTS, load_runs, runs_table  # noqa: E402
 
 BUDGET_ORDER = {"100": 0, "400": 1, "1600": 2, "full": 3}
 
@@ -86,13 +89,37 @@ def transfer_table(t):
     return out
 
 
+def errors(runs, budget=400):
+    """per-class F1 + most common confusions for each model at one budget, seed 0"""
+    lines = [f"# Errors at budget {budget}, seed 0\n"]
+    for lang in LANGS:
+        test = load_split(lang, "test").set_index("id")
+        for r in runs:
+            if r["mode"] != "mono" or r["eval_lang"] != lang or str(r["budget"]) != str(budget) or r["seed"] != 0:
+                continue
+            lines.append(f"## {r['model']} / {lang}  (macro-F1 {r['macro_f1']:.3f})\n")
+            lines.append("| class | support | F1 |\n| --- | ---: | ---: |")
+            for label, c in sorted(r["class_counts"].items(), key=lambda kv: -kv[1]["support"]):
+                lines.append(f"| {label} | {c['support']} | {f1_from_counts(c):.2f} |")
+            conf = Counter((test.loc[i, "label"], p) for i, p in r["predictions"].items() if test.loc[i, "label"] != p)
+            lines.append("\nmost common mistakes (true -> predicted):\n")
+            for (a, b), n in conf.most_common(5):
+                lines.append(f"- {a} -> {b}: {n}")
+            lines.append("")
+    (RESULTS / "errors.md").write_text("\n".join(lines))
+
+
 def main():
     t = runs_table()
+    runs = load_runs()
     class_support()
     out = mono_table(t)
     language_table(out)
     plot(out)
     print(transfer_table(t).to_string(index=False))
+    errors(runs)
+    t.drop(columns=["run"]).groupby(["model", "mode", "train_lang", "budget"], dropna=False)[
+        ["train_seconds", "predict_seconds"]].mean().round(1).to_csv(RESULTS / "compute.csv")
     print((RESULTS / "language_table.md").read_text())
 
 
