@@ -47,6 +47,13 @@ def test_pool_removes_test_overlap_and_repeats(fake_data):
     assert audit["train_repeated_rows_dropped"] == 1
 
 
+def test_unknown_split(fake_data):
+    with pytest.raises(ValueError):
+        load_split("hi", "validation", fake_data)
+    with pytest.raises(ValueError):
+        load_split("bn", "train", fake_data)
+
+
 def test_common_mapping():
     assert to_common("ta", "tamil-cinema") == "entertainment"
     assert to_common("ta", "spirituality") is None

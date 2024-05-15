@@ -47,7 +47,10 @@ def make_samples():
 
 
 def read_sample(lang, budget, seed):
-    return sample_path(lang, budget, seed).read_text().split()
+    path = sample_path(lang, budget, seed)
+    if not path.exists():
+        raise FileNotFoundError(f"{path} missing, run `python make_samples.py` first")
+    return path.read_text().split()
 
 
 def train_frame(lang, budget, seed):

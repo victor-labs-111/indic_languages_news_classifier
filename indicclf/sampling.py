@@ -35,6 +35,8 @@ def class_quotas(counts, budget):
 
 def sample_ids(pool, budget, seed, lang):
     """pool: DataFrame with id and label columns. Returns sorted list of ids."""
+    if budget <= 0:
+        raise ValueError("budget must be positive")
     if budget >= len(pool):
         return sorted(pool["id"])
     rng = np.random.default_rng([seed, budget, LANG_CODE[lang]])

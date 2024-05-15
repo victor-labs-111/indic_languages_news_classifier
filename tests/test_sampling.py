@@ -46,3 +46,8 @@ def test_every_class_present(pool):
 
 def test_budget_larger_than_pool(pool):
     assert sample_ids(pool, 10_000, seed=0, lang="hi") == sorted(pool["id"])
+
+
+def test_bad_budget(pool):
+    with pytest.raises(ValueError):
+        sample_ids(pool, 0, seed=0, lang="hi")

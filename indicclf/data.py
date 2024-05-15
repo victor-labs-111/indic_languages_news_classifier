@@ -34,7 +34,13 @@ def splits_for(lang):
 
 
 def load_split(lang, split, data_dir=DATA_DIR):
+    if lang not in CONFIGS:
+        raise ValueError(f"unknown language {lang!r}, expected one of {list(CONFIGS)}")
+    if split not in splits_for(lang):
+        raise ValueError(f"{lang} has no {split!r} split (has {splits_for(lang)})")
     path = Path(data_dir) / CONFIGS[lang] / f"{split}-00000-of-00001.parquet"
+    if not path.exists():
+        raise FileNotFoundError(f"{path} missing, run scripts/download_data.py first")
     df = pd.read_parquet(path)
     if df["label"].dtype.kind in "iu":
         df["label"] = df["label"].map(lambda i: INLTKH_NAMES[i])
