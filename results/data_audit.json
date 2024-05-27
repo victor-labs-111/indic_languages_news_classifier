@@ -1,0 +1,22 @@
+[
+  {
+    "lang": "hi",
+    "train_rows": 3467,
+    "test_rows": 866,
+    "train_rows_also_in_test": 2,
+    "train_repeated_rows_dropped": 9,
+    "test_repeated_rows": 1,
+    "pool_rows": 3456
+  },
+  {
+    "lang": "ta",
+    "train_rows": 5346,
+    "test_rows": 669,
+    "train_rows_also_in_test": 15,
+    "train_repeated_rows_dropped": 37,
+    "test_repeated_rows": 0,
+    "validation_rows_also_in_test": 2,
+    "train_rows_also_in_validation": 25,
+    "pool_rows": 5294
+  }
+]

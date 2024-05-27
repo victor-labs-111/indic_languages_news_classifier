@@ -1,0 +1,7 @@
+model,mode,mean,std,count
+mbert,inlang-common,0.9213,0.0027,3
+mbert,transfer,0.8919,0.0025,3
+tfidf-char,inlang-common,0.9353,0.0044,3
+tfidf-char,transfer,0.3725,,1
+tfidf-word,inlang-common,0.8914,0.0055,3
+tfidf-word,transfer,0.3725,,1
