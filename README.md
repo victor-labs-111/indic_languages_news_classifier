@@ -113,13 +113,16 @@ across scripts. This is a 2-class task with a loose mapping (BBC
 "entertainment" is broader than "tamil-cinema"), not evidence about the full
 14/3-class problems.
 
-### Multilingual (joint) training
+### Multilingual (joint) training: inconclusive
 
 Training one mBERT on the Hindi and Tamil 100-example samples together (17
-outputs, each language masked to its own labels) did worse than separate
-models: Hindi 0.057, Tamil 0.745 ± 0.123. So at this budget, mixing the two
-languages hurts, maybe because the 17-way head has to split very little data
-across two unrelated label sets.
+outputs, each language masked to its own labels) scored *lower* than separate
+models (Hindi 0.057, Tamil 0.745 ± 0.123). **This comparison is confounded and I
+wouldn't conclude anything from it.** The joint run has 200 examples, so the
+epoch rule (`epochs_for`, 8 epochs only for ≤150 examples) gave it 3 epochs =
+75 steps, while each monolingual 100-example run got 104 steps. The joint model
+is undertrained, as the large seed variance on Tamil shows. A fair rerun needs
+a matched number of updates per language.
 
 ## Compute
 
