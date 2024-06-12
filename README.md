@@ -144,6 +144,21 @@ python summarize.py
 pytest
 ```
 
+## Caveats
+
+* Script, language, label scheme, length and source are confounded between
+  the two languages (see Data). With only two languages there is no way to
+  separate a script effect from everything else.
+* Tamil max length 64 truncates ~60% of test items (median 75 mBERT tokens,
+  mBERT splits Tamil into many pieces). Hindi at 128 truncates almost
+  everything. Longer inputs would likely help both, at a large CPU cost.
+* The Tamil test set's 2 overlaps with validation don't matter here because
+  validation isn't used.
+* The data is a 2024 parquet conversion, not the original archive. Row counts
+  and label sets match the split sizes recorded in the dataset's older
+  `dataset_infos.json`.
+* No hyperparameter search, 3 seeds only.
+
 ## Layout
 
 ```
@@ -154,3 +169,10 @@ notebooks/     01_first_look.ipynb
 results/       samples/, runs/*.json, tables, plot, errors.md
 tests/
 ```
+
+## References
+
+* Kakwani et al. 2020, IndicNLPSuite: Monolingual Corpora, Evaluation Benchmarks and Pre-trained Multilingual Language Models for Indian Languages. Findings of EMNLP.
+* Devlin et al. 2019, BERT. (mBERT checkpoint: google-bert/bert-base-multilingual-cased)
+* Arora 2020, iNLTK: Natural Language Toolkit for Indic Languages.
+* Pires, Schlinger, Garrette 2019, How multilingual is Multilingual BERT? ACL.
